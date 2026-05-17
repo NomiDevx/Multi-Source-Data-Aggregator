@@ -1,0 +1,304 @@
+{
+  "name": "Multi-Source Data Aggregator",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather?q=Taxila&appid=94b9d28f53967a0cb19e14b22d323918&units=metric",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"main\": {\n    \"temp\": 32,\n    \"humidity\": 60\n  },\n  \"weather\": [\n    {\n      \"main\": \"Clouds\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        416,
+        -208
+      ],
+      "id": "9fa93120-20bd-484c-933a-a27381cd51ba",
+      "name": "Weather Info"
+    },
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/top-headlines?country=us&category=technology&apiKey=16bfb1ddf2534ffaa72e04c6c4725a49",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        496,
+        16
+      ],
+      "id": "fed9a95e-865e-4101-a408-9e7b5e39af3a",
+      "name": "NEWS Info"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    source: 'weather',\n    date: new Date().toISOString(),\n    temperature: $json.main.temp,\n    humidity: $json.main.humidity,\n    condition: $json.weather[0].main\n  }\n}];"
+      },
+      "id": "7d9018eb-b2d7-466a-82e3-0ae1a2735433",
+      "name": "Transform Weather",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $json.articles.slice(0,5).map(article => {\n  return {\n    json: {\n      source: 'news',\n      date: article.publishedAt,\n      title: article.title,\n      author: article.author,\n      url: article.url\n    }\n  };\n});"
+      },
+      "id": "156d0246-ca1d-47a0-9847-6118dfa1909e",
+      "name": "Transform News",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        16
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "symbol",
+              "value": "BTC,ETH,SOL"
+            },
+            {
+              "name": "convert",
+              "value": "USD"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-CMC_PRO_API_KEY",
+              "value": "a7ac48df1f4f4c549a8ee8d8bb4d909f "
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "72a41390-5f51-4647-b9b9-23d8a6a9d1cb",
+      "name": "CoinMarketCap API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        464,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json.data;\nconst result = [];\n\nfor (const symbol in data) {\n  result.push({\n    json: {\n      source: 'crypto',\n      symbol: symbol,\n      price: data[symbol].quote.USD.price,\n      market_cap: data[symbol].quote.USD.market_cap,\n      volume_24h: data[symbol].quote.USD.volume_24h,\n      date: new Date().toISOString()\n    }\n  });\n}\n\nreturn result;"
+      },
+      "id": "906ccad6-b97b-4c0c-b784-13ce63c61f02",
+      "name": "Transform Crypto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        224
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "558fb5a0-d6ad-4ed9-8e1d-57cb7ab4c9fa",
+      "name": "Merge Weather + News",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        976,
+        -80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4eeed392-5d24-475f-b35d-c17944663fd3",
+      "name": "Merge All Data",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1216,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "xnomi05@gmail.com",
+        "subject": "Daily Aggregated Report",
+        "message": "Daily data aggregation completed successfully.",
+        "options": {}
+      },
+      "id": "c0a7eb76-58c8-4b47-bcc1-277036cc6612",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        48
+      ],
+      "webhookId": "ce8356ab-0374-48f4-9dac-9bb0f901422a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "BgrxHCONBXgB1fif",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "881b55f9-f4df-4de5-a466-960aad0746f9",
+      "name": "Schedule Trigger1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        224,
+        16
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Weather Info": {
+      "main": [
+        [
+          {
+            "node": "Transform Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CoinMarketCap API": {
+      "main": [
+        [
+          {
+            "node": "Transform Crypto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Weather": {
+      "main": [
+        [
+          {
+            "node": "Merge Weather + News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform News": {
+      "main": [
+        [
+          {
+            "node": "Merge Weather + News",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Weather + News": {
+      "main": [
+        [
+          {
+            "node": "Merge All Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Crypto": {
+      "main": [
+        [
+          {
+            "node": "Merge All Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge All Data": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger1": {
+      "main": [
+        [
+          {
+            "node": "CoinMarketCap API",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Weather Info",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NEWS Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NEWS Info": {
+      "main": [
+        [
+          {
+            "node": "Transform News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "72637be2-c746-48b7-a59f-aca8be0434cf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5e7a8ca6c91c5e3424513d22fad671cffb250642967db7c68bf4a47c0a1f9ccd"
+  },
+  "id": "vEWdtZlFBSrFrmrN",
+  "tags": []
+}
